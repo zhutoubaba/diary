@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chronicle — Minimalist Diary Manager</title>
+  <!-- SEO Meta Tags -->
+  <meta name="description" content="A premium, high-performance editorial diary manager featuring a dynamic double-mode calendar and live auto-saving.">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Outfit', 'sans-serif'],
+          },
+          colors: {
+            accent: {
+              50: '#f5f3ff',
+              100: '#ede9fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Custom Styling -->
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@400;500;600;700&display=swap');
+    
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .font-display {
+      font-family: 'Outfit', sans-serif;
+    }
+    
+    /* Hide Scrollbar */
+    .scrollbar-none::-webkit-scrollbar {
+      display: none;
+    }
+    .scrollbar-none {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    
+    /* Smooth transition for width */
+    .sidebar-transition {
+      transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1), transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.25s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+  </style>
+</head>
+<body class="h-full bg-stone-50 text-stone-800 dark:bg-zinc-950 dark:text-zinc-100 transition-colors duration-300 overflow-hidden">
+
+  <!-- Main Container -->
+  <div class="flex h-full w-full relative">
+    
+    <!-- Mobile Sidebar Overlay -->
+    <div id="sidebar-overlay" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-30 md:hidden hidden transition-opacity duration-300" onclick="toggleMobileSidebar(false)"></div>
+    
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar-transition fixed md:static inset-y-0 left-0 z-40 md:z-20 bg-white dark:bg-zinc-900 border-r border-stone-200/60 dark:border-zinc-800/80 flex flex-col h-full w-80 -translate-x-full md:translate-x-0">
+      
+      <!-- Sidebar Header -->
+      <div id="sidebar-header" class="p-4 border-b border-stone-200/60 dark:border-zinc-800/80 flex flex-col shrink-0">
+        <div class="flex items-center justify-between">
+          <div id="brand-logo" class="flex items-center space-x-2 text-accent-600 dark:text-accent-500 font-display font-semibold text-lg select-none">
+            <i data-lucide="feather" class="w-5 h-5"></i>
+            <span class="brand-text">Chronicle</span>
+          </div>
+          
+          <div class="flex items-center space-x-1">
+            <!-- Sidebar Collapse Toggle (Desktop only) -->
+            <button onclick="toggleSidebarMode()" class="hidden md:block p-1.5 rounded-lg text-neutral-400 dark:text-neutral-500 hover:bg-stone-100 dark:hover:bg-zinc-800 hover:text-neutral-600 dark:hover:text-neutral-300 transition-all focus:outline-none" title="Toggle Sidebar Expand/Collapse">
+              <i id="toggle-sidebar-icon" data-lucide="chevrons-left" class="w-4.5 h-4.5"></i>
+            </button>
+            
+            <!-- Mobile Close Button -->
+            <button onclick="toggleMobileSidebar(false)" class="md:hidden p-1.5 rounded-lg text-neutral-400 dark:text-neutral-500 hover:bg-stone-100 dark:hover:bg-zinc-800 focus:outline-none">
+              <i data-lucide="x" class="w-4.5 h-4.5"></i>
+            </button>
+          </div>
+        </div>
+        
+        <!-- Sidebar view toggles & month navigation (rendered dynamically based on mode) -->
+        <div id="sidebar-actions-container" class="mt-4 flex flex-col space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-display font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">View Mode</span>
+            <button onclick="switchCalendarView()" class="p-1 rounded-md bg-stone-100 dark:bg-zinc-800 text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300 flex items-center space-x-1" title="Toggle Month Grid / Vertical Rail">
+              <i id="calendar-view-icon" data-lucide="calendar" class="w-4 h-4"></i>
+            </button>
+          </div>
+          
+          <!-- Monthly Calendar Navigation Buttons -->
+          <div id="month-nav-container" class="flex items-center justify-between pt-1">
+            <button onclick="navigateMonth(-1)" class="p-1.5 rounded-lg text-neutral-600 dark:text-neutral-400 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-all focus:outline-none">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <span id="grid-month-label" class="font-display font-medium text-sm text-stone-800 dark:text-zinc-200">July 2026</span>
+            <button onclick="navigateMonth(1)" class="p-1.5 rounded-lg text-neutral-600 dark:text-neutral-400 hover:bg-stone-100 dark:hover:bg-zinc-800 transition-all focus:outline-none">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Mode A: Expanded Calendar Month Grid View -->
+      <div id="grid-view" class="flex-1 overflow-y-auto p-4 scrollbar-none">
+        <div id="grid-container" class="grid grid-cols-7 gap-y-2 gap-x-1 text-center">
+          <!-- Calendar cells are injected here -->
+        </div>
+      </div>
+      
+      <!-- Mode B: Collapsed Calendar Rail View -->
+      <div id="rail-view" class="flex-1 flex flex-col overflow-hidden hidden h-full">
+        <div id="rail-container" class="flex-1 overflow-y-auto scrollbar-none space-y-2 p-3 pb-24">
+          <!-- Continuous days timeline are injected here -->
+        </div>
+      </div>
+      
+      <!-- Sidebar Footer -->
+      <div class="p-4 border-t border-stone-200/60 dark:border-zinc-800/80 flex items-center justify-between shrink-0">
+        <!-- Dark Mode Toggle -->
+        <button onclick="toggleDarkMode()" class="p-2 rounded-lg text-neutral-400 dark:text-neutral-500 hover:bg-stone-100 dark:hover:bg-zinc-800 hover:text-neutral-600 dark:hover:text-neutral-300 transition-all focus:outline-none flex items-center justify-center" title="Toggle Light/Dark Theme">
+          <i id="dark-mode-icon" data-lucide="moon" class="w-4.5 h-4.5"></i>
+        </button>
+        
+        <!-- Monogram or small stamp -->
+        <div class="brand-stamp text-[10px] font-display font-bold text-neutral-300 dark:text-zinc-700 tracking-widest uppercase select-none">
+          Chronicle
+        </div>
+      </div>
+      
+    </aside>
+    
+    <!-- Main Content Panel -->
+    <div class="flex-1 flex flex-col h-full bg-stone-50 dark:bg-zinc-950 transition-colors duration-300 overflow-hidden relative">
+      
+      <!-- Main Content Header -->
+      <header class="h-16 px-6 md:px-12 flex items-center justify-between border-b border-stone-200/50 dark:border-zinc-800/40 shrink-0 bg-stone-50/80 dark:bg-zinc-950/80 backdrop-blur-md z-10">
+        <div class="flex items-center space-x-4">
+          <!-- Mobile Drawer Trigger -->
+          <button onclick="toggleMobileSidebar(true)" class="md:hidden p-2 rounded-lg text-neutral-500 hover:bg-stone-100 dark:hover:bg-zinc-800 focus:outline-none">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          
+          <h1 id="active-date-display" class="font-display font-medium text-base md:text-lg text-stone-800 dark:text-zinc-100">
+            Wednesday, July 15, 2026
+          </h1>
+        </div>
+        
+        <div class="flex items-center space-x-3">
+          <!-- Previous & Next Diary Navigation -->
+          <button onclick="navigateDiary(-1)" class="p-2 rounded-lg text-neutral-600 dark:text-neutral-400 hover:bg-stone-100 dark:hover:bg-zinc-800 border border-stone-200/60 dark:border-zinc-800/60 hover:border-neutral-300 dark:hover:border-zinc-700 transition-all focus:outline-none" title="Previous Day">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <button onclick="navigateDiary(1)" class="p-2 rounded-lg text-neutral-600 dark:text-neutral-400 hover:bg-stone-100 dark:hover:bg-zinc-800 border border-stone-200/60 dark:border-zinc-800/60 hover:border-neutral-300 dark:hover:border-zinc-700 transition-all focus:outline-none" title="Next Day">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+      
+      <!-- Main Content Editor Body -->
+      <main id="editor-container" class="flex-1 flex flex-col p-6 md:p-12 overflow-y-auto w-full max-w-3xl mx-auto">
+        <!-- Dynamically rendered Editor or Empty State -->
+      </main>
+      
+    </div>
+  </div>
+
+  <!-- JavaScript Logic -->
+  <script>
+    // ----------------------------------------------------
+    // GLOBAL STATE MANAGEMENT
+    // ----------------------------------------------------
+    const isMobile = window.innerWidth < 768;
+    
+    const state = {
+      selectedDate: "2026-07-15", // ISO local date format (YYYY-MM-DD)
+      sidebarMode: isMobile ? "collapsed" : "expanded",   // 'expanded' | 'collapsed'
+      calendarView: "grid",       // 'grid' (Month grid) | 'rail' (Infinite Scroll Day Rail)
+      entries: {
+        "2026-07-14": { title: "Project Kickoff", content: "Great meeting with the team today. Discussed roadmap, key deliverables, and client feedback. Excited to build this UI prototype!" },
+        "2026-07-15": { title: "Design Review", content: "Finalized the typography and color palette. Selected Outfit for headings and Inter for reading texts. The soft neutrals give it a high-end editorial feel." },
+        "2026-07-18": { title: "Weekend Hike", content: "Explored the local mountain trails today. Fresh air and beautiful scenery. A perfect refresh for the upcoming week." }
+      }
+    };
+
+    // ----------------------------------------------------
+    // LOCAL INSTANT CONFIG & UTILITIES
+    // ----------------------------------------------------
+    let currentMonth = new Date(state.selectedDate + 'T00:00:00'); // Tracking month in monthly grid
+    let renderedDays = []; // Tracks loaded ISO strings in the vertical timeline
+    let saveTimeout = null;
+
+    // Helper: Add days to Date object
+    function addDays(date, days) {
+      const result = new Date(date);
+      result.setDate(result.getDate() + days);
+      return result;
+    }
+
+    // Helper: Format Date object to YYYY-MM-DD
+    function formatDate(date) {
+      const yyyy = date.getFullYear();
+      const mm = String(date.getMonth() + 1).padStart(2, '0');
+      const dd = String(date.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    // Helper: Format Month Label (e.g. "AUG '26")
+    function getMonthYearLabel(dateStr) {
+      const date = new Date(dateStr + 'T00:00:00');
+      const month = date.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+      const year = date.getFullYear().toString().substring(2);
+      return `${month} '${year}`;
+    }
+
+    // Initialize Rail Day Array centered around active date
+    function initRailDates(centerDateStr) {
+      const dates = [];
+      const centerDate = new Date(centerDateStr + 'T00:00:00');
+      for (let i = -30; i <= 30; i++) {
+        dates.push(formatDate(addDays(centerDate, i)));
+      }
+      return dates;
+    }
+
+    // ----------------------------------------------------
+    // APP INITIALIZATION
+    // ----------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      // Setup icons
+      lucide.createIcons();
+      
+      // Initialize dark mode theme
+      initDarkMode();
+      
+      // Setup sidebar width based on starting state
+      const sidebar = document.getElementById('sidebar');
+      if (state.sidebarMode === 'collapsed') {
+        sidebar.classList.remove('w-80');
+        sidebar.classList.add('w-20');
+        document.getElementById('grid-view').classList.add('hidden');
+        document.getElementById('rail-view').classList.remove('hidden');
+        
+        state.calendarView = "rail";
+        renderedDays = initRailDates(state.selectedDate);
+        renderInitialRail();
+      } else {
+        sidebar.classList.remove('w-20');
+        sidebar.classList.add('w-80');
+        document.getElementById('grid-view').classList.remove('hidden');
+        document.getElementById('rail-view').classList.add('hidden');
+        
+        state.calendarView = "grid";
+        renderGridCalendar();
+      }
+      
+      // Sync other parts
+      updateSidebarHeaderUI();
+      renderEditor();
+      updateSidebarSelection();
+      
+      // Add Scroll Listener to the rail container (Throttled)
+      const railContainer = document.getElementById('rail-container');
+      railContainer.addEventListener('scroll', throttle(handleRailScroll, 60));
+    });
+
+    // ----------------------------------------------------
+    // CORE VIEW RENDERING
+    // ----------------------------------------------------
+
+    // Mode A: Render Expanded Monthly Grid
+    function renderGridCalendar() {
+      const container = document.getElementById('grid-container');
+      if (!container) return;
+      
+      const year = currentMonth.getFullYear();
+      const month = currentMonth.getMonth();
+      
+      // Set grid heading
+      const headerLabel = document.getElementById('grid-month-label');
+      if (headerLabel) {
+        headerLabel.innerText = currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      }
+      
+      container.innerHTML = '';
+      
+      // Weekday Labels
+      const weekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+      weekdays.forEach(day => {
+        const label = document.createElement('div');
+        label.className = 'text-center text-[10px] font-bold text-neutral-400 dark:text-neutral-500 py-1 font-display tracking-wider';
+        label.innerText = day;
+        container.appendChild(label);
+      });
+      
+      // Math: Days in months & starting index
+      const firstDayIndex = new Date(year, month, 1).getDay();
+      const totalDays = new Date(year, month + 1, 0).getDate();
+      const prevTotalDays = new Date(year, month, 0).getDate();
+      
+      // Preceding month padding days (muted styling)
+      for (let i = firstDayIndex - 1; i >= 0; i--) {
+        const dayNum = prevTotalDays - i;
+        const prevMonthDate = new Date(year, month - 1, dayNum);
+        const dateStr = formatDate(prevMonthDate);
+        container.appendChild(createGridCellDOM(dateStr, dayNum, true));
+      }
+      
+      // Current Month days
+      for (let dayNum = 1; dayNum <= totalDays; dayNum++) {
+        const dateStr = formatDate(new Date(year, month, dayNum));
+        container.appendChild(createGridCellDOM(dateStr, dayNum, false));
+      }
+      
+      // Succeeding Month padding days
+      const cellsUsed = weekdays.length + firstDayIndex + totalDays;
+      const remainingCells = 49 - cellsUsed; // 7 rows total includes weekdays row
+      const nextMonthDays = remainingCells > 0 ? remainingCells : 0;
+      for (let dayNum = 1; dayNum <= nextMonthDays; dayNum++) {
+        const nextMonthDate = new Date(year, month + 1, dayNum);
+        const dateStr = formatDate(nextMonthDate);
+        container.appendChild(createGridCellDOM(dateStr, dayNum, true));
+      }
+    }
+
+    function createGridCellDOM(dateStr, dayNum, isPadding) {
+      const isSelected = dateStr === state.selectedDate;
+      const hasEntry = !!state.entries[dateStr];
+      const entry = state.entries[dateStr];
+      const entryHasText = entry && (entry.title.trim().length > 0 || entry.content.trim().length > 0);
+      
+      const cell = document.createElement('button');
+      // Set styles: prominent Indigo badge for selected, soft hover/muted otherwise
+      cell.className = `aspect-square flex flex-col items-center justify-between py-1.5 rounded-lg transition-all duration-200 cursor-pointer focus:outline-none relative ${
+        isPadding 
+          ? 'opacity-30 hover:opacity-50 text-neutral-400 dark:text-neutral-600' 
+          : isSelected 
+            ? 'bg-accent-600 text-white shadow-md shadow-accent-600/20 dark:shadow-none font-semibold scale-105' 
+            : 'hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300'
+      }`;
+      cell.setAttribute('data-grid-date', dateStr);
+      cell.onclick = () => selectDate(dateStr);
+      
+      cell.innerHTML = `
+        <span class="text-xs font-medium font-display">${dayNum}</span>
+        <span class="entry-dot w-1 h-1 rounded-full transition-all duration-200 ${entryHasText ? (isSelected ? 'bg-white' : 'bg-accent-500') : 'bg-transparent'}"></span>
+      `;
+      return cell;
+    }
+
+    // Mode B: Render Collapsed Calendar Vertical Rail
+    function renderInitialRail() {
+      const container = document.getElementById('rail-container');
+      if (!container) return;
+      
+      container.innerHTML = '';
+      const fragment = document.createDocumentFragment();
+      
+      let prevMonthLabel = '';
+      for (let i = 0; i < renderedDays.length; i++) {
+        const dateStr = renderedDays[i];
+        const monthLabel = getMonthYearLabel(dateStr);
+        if (monthLabel !== prevMonthLabel) {
+          prevMonthLabel = monthLabel;
+          fragment.appendChild(createMonthBannerDOM(prevMonthLabel));
+        }
+        fragment.appendChild(createDayCardDOM(dateStr));
+      }
+      container.appendChild(fragment);
+      centerSelectedDateInRail(false);
+    }
+
+    function createDayCardDOM(dateStr) {
+      const dateObj = new Date(dateStr + 'T00:00:00');
+      const dayNum = dateObj.getDate();
+      const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
+      const isSelected = dateStr === state.selectedDate;
+      const entry = state.entries[dateStr];
+      const entryHasText = entry && (entry.title.trim().length > 0 || entry.content.trim().length > 0);
+      
+      const card = document.createElement('button');
+      // Collapsed width w-20 corresponds to ~80px. Style card as tight circle/rounded button.
+      card.className = `w-full py-3 px-1 flex flex-col items-center justify-center rounded-xl transition-all duration-200 cursor-pointer focus:outline-none ${
+        isSelected 
+          ? 'bg-accent-600 text-white shadow-md shadow-accent-600/30 dark:shadow-none scale-105' 
+          : 'hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400'
+      }`;
+      card.setAttribute('data-date', dateStr);
+      card.onclick = () => selectDate(dateStr);
+
+      card.innerHTML = `
+        <span class="text-[9px] uppercase tracking-wider ${isSelected ? 'text-accent-200' : 'text-neutral-400 dark:text-neutral-500'} font-medium font-display">${dayName}</span>
+        <span class="text-base font-semibold mt-0.5 font-display">${dayNum}</span>
+        <span class="entry-dot w-1.5 h-1.5 rounded-full mt-1.5 transition-all duration-200 ${entryHasText ? (isSelected ? 'bg-white' : 'bg-accent-500') : 'bg-transparent'}"></span>
+      `;
+      return card;
+    }
+
+    function createMonthBannerDOM(monthYearStr) {
+      const div = document.createElement('div');
+      div.className = "py-2 text-center text-[9px] font-bold tracking-widest text-accent-600 dark:text-accent-400 uppercase select-none border-y border-stone-100/50 dark:border-zinc-800/40 my-3 font-display";
+      div.setAttribute('data-month-banner', monthYearStr);
+      div.innerText = monthYearStr;
+      return div;
+    }
+
+    // Infinite Scrolling Event Processor
+    function handleRailScroll() {
+      if (state.calendarView !== 'rail') return;
+      const container = document.getElementById('rail-container');
+      if (!container) return;
+      
+      const threshold = 150; // Threshold boundary triggers in pixels
+      
+      if (container.scrollTop < threshold) {
+        loadMoreDays('top');
+      } else if (container.scrollHeight - container.scrollTop - container.clientHeight < threshold) {
+        loadMoreDays('bottom');
+      }
+    }
+
+    // Dynamic Loading prepends/appends + DOM cleaning
+    function loadMoreDays(direction) {
+      const container = document.getElementById('rail-container');
+      if (!container) return;
+      
+      if (direction === 'top') {
+        const oldestDateStr = renderedDays[0];
+        const oldestDate = new Date(oldestDateStr + 'T00:00:00');
+        
+        // Generate 15 days before
+        const newDates = [];
+        for (let i = 15; i >= 1; i--) {
+          newDates.push(formatDate(addDays(oldestDate, -i)));
+        }
+        
+        renderedDays = [...newDates, ...renderedDays];
+        
+        const fragment = document.createDocumentFragment();
+        let prevMonthLabel = getMonthYearLabel(newDates[0]);
+        fragment.appendChild(createMonthBannerDOM(prevMonthLabel));
+        
+        for (let i = 0; i < newDates.length; i++) {
+          const dateStr = newDates[i];
+          const monthLabel = getMonthYearLabel(dateStr);
+          if (monthLabel !== prevMonthLabel) {
+            prevMonthLabel = monthLabel;
+            fragment.appendChild(createMonthBannerDOM(prevMonthLabel));
+          }
+          fragment.appendChild(createDayCardDOM(dateStr));
+        }
+        
+        // Check transition between last prepended date and previous first date
+        const oldFirstMonthLabel = getMonthYearLabel(oldestDateStr);
+        if (oldFirstMonthLabel !== prevMonthLabel) {
+          fragment.appendChild(createMonthBannerDOM(oldFirstMonthLabel));
+        }
+        
+        // Capture heights to secure scroll anchor position
+        const oldScrollHeight = container.scrollHeight;
+        const oldScrollTop = container.scrollTop;
+        
+        container.insertBefore(fragment, container.firstChild);
+        
+        // Offset adjustment prevents scroll shift jumps
+        const newScrollHeight = container.scrollHeight;
+        container.scrollTop = oldScrollTop + (newScrollHeight - oldScrollHeight);
+        
+        // Pruning: Keep DOM lightweight
+        if (renderedDays.length > 90) {
+          pruneFromBottom(15);
+        }
+        
+      } else if (direction === 'bottom') {
+        const newestDateStr = renderedDays[renderedDays.length - 1];
+        const newestDate = new Date(newestDateStr + 'T00:00:00');
+        
+        // Generate 15 days after
+        const newDates = [];
+        for (let i = 1; i <= 15; i++) {
+          newDates.push(formatDate(addDays(newestDate, i)));
+        }
+        
+        renderedDays = [...renderedDays, ...newDates];
+        
+        const fragment = document.createDocumentFragment();
+        let prevMonthLabel = getMonthYearLabel(newestDateStr);
+        
+        for (let i = 0; i < newDates.length; i++) {
+          const dateStr = newDates[i];
+          const monthLabel = getMonthYearLabel(dateStr);
+          if (monthLabel !== prevMonthLabel) {
+            prevMonthLabel = monthLabel;
+            fragment.appendChild(createMonthBannerDOM(prevMonthLabel));
+          }
+          fragment.appendChild(createDayCardDOM(dateStr));
+        }
+        
+        container.appendChild(fragment);
+        
+        // Pruning: Keep DOM lightweight
+        if (renderedDays.length > 90) {
+          pruneFromTop(15);
+        }
+      }
+    }
+
+    function pruneFromBottom(count) {
+      renderedDays = renderedDays.slice(0, -count);
+      cleanupDOMAfterPruning();
+    }
+
+    function pruneFromTop(count) {
+      const container = document.getElementById('rail-container');
+      const oldScrollHeight = container.scrollHeight;
+      const oldScrollTop = container.scrollTop;
+      
+      renderedDays = renderedDays.slice(count);
+      cleanupDOMAfterPruning();
+      
+      const newScrollHeight = container.scrollHeight;
+      container.scrollTop = oldScrollTop - (oldScrollHeight - newScrollHeight);
+    }
+
+    function cleanupDOMAfterPruning() {
+      const container = document.getElementById('rail-container');
+      if (!container) return;
+      
+      const children = Array.from(container.children);
+      const activeDaysSet = new Set(renderedDays);
+      
+      children.forEach(child => {
+        const dateStr = child.getAttribute('data-date');
+        if (dateStr && !activeDaysSet.has(dateStr)) {
+          child.remove();
+        }
+      });
+      
+      // Remove empty or double month banners
+      const newChildren = Array.from(container.children);
+      for (let i = 0; i < newChildren.length; i++) {
+        const child = newChildren[i];
+        if (child.hasAttribute('data-month-banner')) {
+          const nextChild = newChildren[i + 1];
+          if (!nextChild || nextChild.hasAttribute('data-month-banner')) {
+            child.remove();
+          }
+        }
+      }
+    }
+
+    // Scroll Anchoring to center active date card
+    function centerSelectedDateInRail(smooth = true) {
+      if (state.calendarView !== 'rail') return;
+      const container = document.getElementById('rail-container');
+      if (!container) return;
+      
+      const activeCard = container.querySelector(`[data-date="${state.selectedDate}"]`);
+      if (activeCard) {
+        const containerHeight = container.clientHeight;
+        const cardTop = activeCard.offsetTop;
+        const cardHeight = activeCard.clientHeight;
+        container.scrollTo({
+          top: cardTop - (containerHeight / 2) + (cardHeight / 2),
+          behavior: smooth ? 'smooth' : 'auto'
+        });
+      }
+    }
+
+    // ----------------------------------------------------
+    // BI-DIRECTIONAL SYNC & VIEW CONTROLLERS
+    // ----------------------------------------------------
+
+    // Unified selector triggers updates on both sidebar views & main editor
+    function selectDate(dateStr) {
+      state.selectedDate = dateStr;
+      
+      // Adjust Grid month position if selected date falls outside currently displayed month
+      const targetMonthDate = new Date(dateStr + 'T00:00:00');
+      if (currentMonth.getMonth() !== targetMonthDate.getMonth() || currentMonth.getFullYear() !== targetMonthDate.getFullYear()) {
+        currentMonth = new Date(targetMonthDate.getFullYear(), targetMonthDate.getMonth(), 1);
+        if (state.calendarView === 'grid') {
+          renderGridCalendar();
+        }
+      }
+      
+      // Update Timeline Selection
+      if (state.calendarView === 'rail') {
+        if (!renderedDays.includes(dateStr)) {
+          renderedDays = initRailDates(dateStr);
+          renderInitialRail();
+        } else {
+          centerSelectedDateInRail(true);
+        }
+      }
+      
+      updateSidebarSelection();
+      renderEditor();
+      
+      // If mobile, automatically slide drawer away on select
+      if (isMobile) {
+        toggleMobileSidebar(false);
+      }
+    }
+
+    // Localized DOM updates swap classes quickly on select date change
+    function updateSidebarSelection() {
+      // 1. Month Grid Highlights
+      const prevGridActive = document.querySelector('[data-grid-date].bg-accent-600');
+      if (prevGridActive) {
+        const prevDate = prevGridActive.getAttribute('data-grid-date');
+        const entry = state.entries[prevDate];
+        const entryHasText = entry && (entry.title.trim().length > 0 || entry.content.trim().length > 0);
+        
+        prevGridActive.className = `aspect-square flex flex-col items-center justify-between py-1.5 rounded-lg transition-all duration-200 cursor-pointer focus:outline-none relative hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300`;
+        const dot = prevGridActive.querySelector('.entry-dot');
+        if (dot) {
+          dot.className = `entry-dot w-1 h-1 rounded-full transition-all duration-200 ${entryHasText ? 'bg-accent-500' : 'bg-transparent'}`;
+        }
+      }
+      
+      const newGridActive = document.querySelector(`[data-grid-date="${state.selectedDate}"]`);
+      if (newGridActive) {
+        newGridActive.className = `aspect-square flex flex-col items-center justify-between py-1.5 rounded-lg transition-all duration-200 cursor-pointer focus:outline-none relative bg-accent-600 text-white shadow-md shadow-accent-600/20 dark:shadow-none font-semibold scale-105`;
+        const dot = newGridActive.querySelector('.entry-dot');
+        if (dot) {
+          dot.className = `entry-dot w-1 h-1 rounded-full transition-all duration-200 bg-white`;
+        }
+      }
+      
+      // 2. Timeline Rail Highlights
+      const prevRailActive = document.querySelector('[data-date].bg-accent-600');
+      if (prevRailActive) {
+        const prevDate = prevRailActive.getAttribute('data-date');
+        const entry = state.entries[prevDate];
+        const entryHasText = entry && (entry.title.trim().length > 0 || entry.content.trim().length > 0);
+        
+        prevRailActive.className = `w-full py-3 px-1 flex flex-col items-center justify-center rounded-xl transition-all duration-200 cursor-pointer focus:outline-none hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400`;
+        const label = prevRailActive.querySelector('span:first-child');
+        if (label) label.className = `text-[9px] uppercase tracking-wider text-neutral-400 dark:text-neutral-500 font-medium font-display`;
+        const dot = prevRailActive.querySelector('.entry-dot');
+        if (dot) {
+          dot.className = `entry-dot w-1.5 h-1.5 rounded-full mt-1.5 transition-all duration-200 ${entryHasText ? 'bg-accent-500' : 'bg-transparent'}`;
+        }
+      }
+      
+      const newRailActive = document.querySelector(`[data-date="${state.selectedDate}"]`);
+      if (newRailActive) {
+        newRailActive.className = `w-full py-3 px-1 flex flex-col items-center justify-center rounded-xl transition-all duration-200 cursor-pointer focus:outline-none bg-accent-600 text-white shadow-md shadow-accent-600/30 dark:shadow-none scale-105`;
+        const label = newRailActive.querySelector('span:first-child');
+        if (label) label.className = `text-[9px] uppercase tracking-wider text-accent-200 font-medium font-display`;
+        const dot = newRailActive.querySelector('.entry-dot');
+        if (dot) {
+          dot.className = `entry-dot w-1.5 h-1.5 rounded-full mt-1.5 transition-all duration-200 bg-white`;
+        }
+      }
+    }
+
+    // Toggle button toggles between expanded (320px) and collapsed (80px)
+    function toggleSidebarMode() {
+      const newMode = state.sidebarMode === 'expanded' ? 'collapsed' : 'expanded';
+      state.sidebarMode = newMode;
+      
+      const sidebar = document.getElementById('sidebar');
+      const gridView = document.getElementById('grid-view');
+      const railView = document.getElementById('rail-view');
+      
+      if (newMode === 'expanded') {
+        sidebar.classList.remove('w-20');
+        sidebar.classList.add('w-80');
+        
+        state.calendarView = "grid";
+        gridView.classList.remove('hidden');
+        railView.classList.add('hidden');
+        
+        currentMonth = new Date(state.selectedDate + 'T00:00:00');
+        renderGridCalendar();
+      } else {
+        sidebar.classList.remove('w-80');
+        sidebar.classList.add('w-20');
+        
+        state.calendarView = "rail";
+        gridView.classList.add('hidden');
+        railView.classList.remove('hidden');
+        
+        renderedDays = initRailDates(state.selectedDate);
+        renderInitialRail();
+      }
+      
+      updateSidebarHeaderUI();
+      updateSidebarSelection();
+    }
+
+    // Controls display elements inside sidebar header based on collapsed state
+    function updateSidebarHeaderUI() {
+      const brandText = document.querySelector('.brand-text');
+      const toggleIcon = document.getElementById('toggle-sidebar-icon');
+      const actionContainer = document.getElementById('sidebar-actions-container');
+      const monthNav = document.getElementById('month-nav-container');
+      const viewIcon = document.getElementById('calendar-view-icon');
+      const stamp = document.querySelector('.brand-stamp');
+      
+      if (state.sidebarMode === 'expanded') {
+        if (brandText) brandText.classList.remove('hidden');
+        if (toggleIcon) toggleIcon.setAttribute('data-lucide', 'chevrons-left');
+        if (actionContainer) actionContainer.classList.remove('hidden');
+        if (monthNav) {
+          if (state.calendarView === 'grid') {
+            monthNav.classList.remove('hidden');
+          } else {
+            monthNav.classList.add('hidden');
+          }
+        }
+        if (viewIcon) {
+          viewIcon.setAttribute('data-lucide', state.calendarView === 'grid' ? 'list' : 'calendar');
+        }
+        if (stamp) stamp.innerText = "Chronicle";
+      } else {
+        if (brandText) brandText.classList.add('hidden');
+        if (toggleIcon) toggleIcon.setAttribute('data-lucide', 'chevrons-right');
+        if (actionContainer) actionContainer.classList.add('hidden');
+        if (stamp) stamp.innerText = "CH";
+      }
+      lucide.createIcons();
+    }
+
+    // Toggle button in expanded mode header to force swap of calendar view
+    function switchCalendarView() {
+      state.calendarView = state.calendarView === 'grid' ? 'rail' : 'grid';
+      const gridView = document.getElementById('grid-view');
+      const railView = document.getElementById('rail-view');
+      
+      if (state.calendarView === 'grid') {
+        gridView.classList.remove('hidden');
+        railView.classList.add('hidden');
+        currentMonth = new Date(state.selectedDate + 'T00:00:00');
+        renderGridCalendar();
+      } else {
+        gridView.classList.add('hidden');
+        railView.classList.remove('hidden');
+        renderedDays = initRailDates(state.selectedDate);
+        renderInitialRail();
+      }
+      
+      updateSidebarHeaderUI();
+      updateSidebarSelection();
+    }
+
+    // Prev / Next month navigation inside Monthly Grid header
+    function navigateMonth(direction) {
+      currentMonth.setMonth(currentMonth.getMonth() + direction);
+      renderGridCalendar();
+    }
+
+    // Prev / Next day navigation in the Right Editorial Header
+    function navigateDay(direction) {
+      const activeDate = new Date(state.selectedDate + 'T00:00:00');
+      const targetDate = addDays(activeDate, direction);
+      selectDate(formatDate(targetDate));
+    }
+
+    // Prev / Next diary entries in the Right Editorial Header
+    function navigateDiary(direction) {
+      const sortedDates = Object.keys(state.entries).sort();
+      const currentIndex = sortedDates.indexOf(state.selectedDate);
+      const targetIndex = currentIndex + direction;
+      
+      if (targetIndex >= 0 && targetIndex < sortedDates.length) {
+        selectDate(sortedDates[targetIndex]);
+      }
+    }
+
+    // Mobile Slider Open / Close Drawer
+    function toggleMobileSidebar(isOpen) {
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('sidebar-overlay');
+      
+      if (isOpen) {
+        sidebar.classList.remove('-translate-x-full');
+        overlay.classList.remove('hidden');
+        
+        // Force rail rendering on mobile drawer default
+        if (state.sidebarMode === 'collapsed') {
+          renderedDays = initRailDates(state.selectedDate);
+          renderInitialRail();
+        }
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        overlay.classList.add('hidden');
+      }
+    }
+
+    // ----------------------------------------------------
+    // EDIT PANEL RENDERING & EVENT CONTROLLERS
+    // ----------------------------------------------------
+    function renderEditor() {
+      const container = document.getElementById('editor-container');
+      if (!container) return;
+      
+      const dateObj = new Date(state.selectedDate + 'T00:00:00');
+      const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+      document.getElementById('active-date-display').innerText = dateObj.toLocaleDateString('en-US', dateOptions);
+      
+      const entry = state.entries[state.selectedDate];
+      
+      if (entry) {
+        container.innerHTML = `
+          <div class="flex-1 flex flex-col space-y-6 animate-fade-in h-full">
+            <div class="flex items-center justify-between text-xs text-neutral-400 dark:text-neutral-500 font-display">
+              <div class="flex items-center space-x-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="save-status">Saved in real-time</span>
+              </div>
+              <button onclick="deleteActiveEntry()" class="text-rose-500 hover:text-rose-600 dark:hover:text-rose-400 flex items-center space-x-1 transition-all focus:outline-none">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span class="font-medium">Delete Entry</span>
+              </button>
+            </div>
+            
+            <input type="text" id="entry-title" value="${entry.title}" placeholder="Untitled Entry"
+              class="w-full text-2xl md:text-3xl font-display font-bold bg-transparent text-stone-900 dark:text-zinc-100 border-none outline-none focus:ring-0 focus:outline-none placeholder-neutral-300 dark:placeholder-zinc-700 tracking-tight"
+              oninput="handleEditorInput()" />
+              
+            <textarea id="entry-content" placeholder="Write your thoughts..."
+              class="w-full flex-1 bg-transparent text-stone-700 dark:text-zinc-300 border-none outline-none focus:ring-0 focus:outline-none resize-none placeholder-neutral-300 dark:placeholder-zinc-700 leading-relaxed text-base md:text-lg min-h-[300px]"
+              oninput="handleEditorInput()">${entry.content}</textarea>
+          </div>
+        `;
+        lucide.createIcons();
+      } else {
+        container.innerHTML = `
+          <div class="flex-1 flex flex-col items-center justify-center text-center py-12 animate-fade-in">
+            <div class="w-20 h-20 rounded-2xl bg-indigo-50 dark:bg-indigo-950/30 flex items-center justify-center mb-6 border border-indigo-100/50 dark:border-indigo-900/30 shadow-inner">
+              <i data-lucide="book-open" class="w-8 h-8 text-accent-600 dark:text-accent-500"></i>
+            </div>
+            <h3 class="font-display font-semibold text-lg md:text-xl text-stone-800 dark:text-zinc-200 mb-2">No entry for this date</h3>
+            <p class="text-neutral-500 dark:text-neutral-400 max-w-sm mb-8 text-sm leading-relaxed">
+              Capture your thoughts, plans, or accomplishments. Every day has a story worth remembering.
+            </p>
+            <button onclick="createEntry()" class="px-6 py-3 bg-accent-600 hover:bg-accent-700 text-white rounded-xl font-medium shadow-md shadow-accent-600/20 dark:shadow-none hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center space-x-2 focus:outline-none">
+              <i data-lucide="pen-tool" class="w-4 h-4"></i>
+              <span>Write a new entry...</span>
+            </button>
+          </div>
+        `;
+        lucide.createIcons();
+      }
+    }
+
+    // Handles live keystroke inputs, saving state and drawing the active calendar dot indicator in real-time
+    function handleEditorInput() {
+      const titleInput = document.getElementById('entry-title');
+      const contentInput = document.getElementById('entry-content');
+      if (!titleInput || !contentInput) return;
+      
+      const title = titleInput.value;
+      const content = contentInput.value;
+      
+      if (!state.entries[state.selectedDate]) {
+        state.entries[state.selectedDate] = { title: '', content: '' };
+      }
+      state.entries[state.selectedDate].title = title;
+      state.entries[state.selectedDate].content = content;
+      
+      // Animating saved indicator
+      const status = document.getElementById('save-status');
+      if (status) {
+        status.innerText = 'Saving...';
+      }
+      
+      clearTimeout(saveTimeout);
+      saveTimeout = setTimeout(() => {
+        if (status) {
+          status.innerText = 'Saved in real-time';
+        }
+      }, 500);
+      
+      const hasContent = title.trim().length > 0 || content.trim().length > 0;
+      
+      // Localized DOM manipulation updates the dot indicators immediately
+      // Mode A (Grid)
+      const gridCell = document.querySelector(`[data-grid-date="${state.selectedDate}"]`);
+      if (gridCell) {
+        const dot = gridCell.querySelector('.entry-dot');
+        if (dot) {
+          dot.className = `entry-dot w-1 h-1 rounded-full transition-all duration-200 ${hasContent ? 'bg-white' : 'bg-transparent'}`;
+        }
+      }
+      
+      // Mode B (Rail)
+      const railCard = document.querySelector(`[data-date="${state.selectedDate}"]`);
+      if (railCard) {
+        const dot = railCard.querySelector('.entry-dot');
+        if (dot) {
+          dot.className = `entry-dot w-1.5 h-1.5 rounded-full mt-1.5 transition-all duration-200 ${hasContent ? 'bg-white' : 'bg-transparent'}`;
+        }
+      }
+    }
+
+    function createEntry() {
+      state.entries[state.selectedDate] = { title: '', content: '' };
+      renderEditor();
+      
+      const titleInput = document.getElementById('entry-title');
+      if (titleInput) {
+        titleInput.focus();
+      }
+      
+      // Set empty indicator dot
+      const gridCell = document.querySelector(`[data-grid-date="${state.selectedDate}"]`);
+      if (gridCell) {
+        const dot = gridCell.querySelector('.entry-dot');
+        if (dot) {
+          dot.className = `entry-dot w-1 h-1 rounded-full transition-all duration-200 bg-white`;
+        }
+      }
+      const railCard = document.querySelector(`[data-date="${state.selectedDate}"]`);
+      if (railCard) {
+        const dot = railCard.querySelector('.entry-dot');
+        if (dot) {
+          dot.className = `entry-dot w-1.5 h-1.5 rounded-full mt-1.5 transition-all duration-200 bg-white`;
+        }
+      }
+    }
+
+    function deleteActiveEntry() {
+      if (confirm("Are you sure you want to delete this diary entry?")) {
+        delete state.entries[state.selectedDate];
+        
+        // Remove indicators
+        const gridCell = document.querySelector(`[data-grid-date="${state.selectedDate}"]`);
+        if (gridCell) {
+          const dot = gridCell.querySelector('.entry-dot');
+          if (dot) {
+            dot.className = `entry-dot w-1 h-1 rounded-full transition-all duration-200 bg-transparent`;
+          }
+        }
+        const railCard = document.querySelector(`[data-date="${state.selectedDate}"]`);
+        if (railCard) {
+          const dot = railCard.querySelector('.entry-dot');
+          if (dot) {
+            dot.className = `entry-dot w-1.5 h-1.5 rounded-full mt-1.5 transition-all duration-200 bg-transparent`;
+          }
+        }
+        
+        renderEditor();
+      }
+    }
+
+    // ----------------------------------------------------
+    // THEME CONTROLLERS & UTILS
+    // ----------------------------------------------------
+    function initDarkMode() {
+      if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+        document.getElementById('dark-mode-icon').setAttribute('data-lucide', 'sun');
+      } else {
+        document.documentElement.classList.remove('dark');
+        document.getElementById('dark-mode-icon').setAttribute('data-lucide', 'moon');
+      }
+      lucide.createIcons();
+    }
+    
+    function toggleDarkMode() {
+      if (document.documentElement.classList.contains('dark')) {
+        document.documentElement.classList.remove('dark');
+        localStorage.theme = 'light';
+        document.getElementById('dark-mode-icon').setAttribute('data-lucide', 'moon');
+      } else {
+        document.documentElement.classList.add('dark');
+        localStorage.theme = 'dark';
+        document.getElementById('dark-mode-icon').setAttribute('data-lucide', 'sun');
+      }
+      lucide.createIcons();
+    }
+
+    // General Throttler utility
+    function throttle(func, limit) {
+      let inThrottle;
+      return function() {
+        const args = arguments;
+        const context = this;
+        if (!inThrottle) {
+          func.apply(context, args);
+          inThrottle = true;
+          setTimeout(() => inThrottle = false, limit);
+        }
+      }
+    }
+  </script>
+</body>
+</html>
