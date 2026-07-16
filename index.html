@@ -1255,6 +1255,7 @@
               <button onclick="formatDoc('insertOrderedList')" class="p-1.5 rounded hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 focus:outline-none" title="Numbered List"><i data-lucide="list-ordered" class="w-4 h-4"></i></button>
               <div class="w-px h-5 bg-stone-200 dark:bg-zinc-700 mx-1"></div>
               <button onclick="triggerImageUpload()" class="p-1.5 rounded hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 focus:outline-none" title="Insert Image"><i data-lucide="image" class="w-4 h-4"></i></button>
+              <button id="voice-input-btn" onclick="toggleVoiceInput()" class="p-1.5 rounded hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 focus:outline-none transition-colors" title="Voice Input"><i data-lucide="mic" class="w-4 h-4"></i></button>
               <input type="file" id="hidden-file-input" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event)" />
             </div>
             
@@ -1423,6 +1424,100 @@
       const saveStatus = document.getElementById('save-status');
       if (saveStatus) {
         saveStatus.innerText = isDirty ? 'Unsaved changes' : 'All changes loaded';
+      }
+    }
+
+    // ----------------------------------------------------
+    // VOICE DICTATION (SPEECH RECOGNITION) UTILS
+    // ----------------------------------------------------
+    let recognition = null;
+    let isListening = false;
+
+    function toggleVoiceInput() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert("Speech Recognition is not supported by your current browser. Please use Chrome, Safari, or Edge.");
+        return;
+      }
+
+      const voiceBtn = document.getElementById('voice-input-btn');
+      const wysiwyg = document.getElementById('entry-wysiwyg');
+
+      if (isListening) {
+        if (recognition) {
+          recognition.stop();
+        }
+        return;
+      }
+
+      recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = false;
+      recognition.lang = 'en-US';
+
+      recognition.onstart = () => {
+        isListening = true;
+        if (voiceBtn) {
+          voiceBtn.classList.add('text-rose-500', 'bg-rose-50', 'dark:bg-rose-950/20');
+        }
+      };
+
+      recognition.onresult = (event) => {
+        const resultIndex = event.resultIndex;
+        const transcript = event.results[resultIndex][0].transcript;
+        
+        if (wysiwyg) {
+          wysiwyg.focus();
+          insertTextAtCursor(transcript + ' ');
+          handleEditorInputChange();
+        }
+      };
+
+      recognition.onerror = (event) => {
+        console.error("Speech Recognition error:", event.error);
+        if (event.error === 'not-allowed') {
+          alert("Microphone access is blocked. Please enable microphone permissions in your browser settings.");
+        }
+        stopListeningUI();
+      };
+
+      recognition.onend = () => {
+        stopListeningUI();
+      };
+
+      recognition.start();
+    }
+
+    function stopListeningUI() {
+      isListening = false;
+      const voiceBtn = document.getElementById('voice-input-btn');
+      if (voiceBtn) {
+        voiceBtn.classList.remove('text-rose-500', 'bg-rose-50', 'dark:bg-rose-950/20');
+      }
+    }
+
+    function insertTextAtCursor(text) {
+      const sel = window.getSelection();
+      if (sel.getRangeAt && sel.rangeCount) {
+        const range = sel.getRangeAt(0);
+        const container = document.getElementById('entry-wysiwyg');
+        if (container && container.contains(range.commonAncestorContainer)) {
+          range.deleteContents();
+          
+          const textNode = document.createTextNode(text);
+          range.insertNode(textNode);
+          
+          range.setStartAfter(textNode);
+          range.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(range);
+          return;
+        }
+      }
+      
+      const container = document.getElementById('entry-wysiwyg');
+      if (container) {
+        container.innerHTML += text;
       }
     }
 
