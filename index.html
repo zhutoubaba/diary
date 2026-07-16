@@ -64,6 +64,56 @@
     .animate-fade-in {
       animation: fadeIn 0.25s cubic-bezier(0.4, 0, 0.2, 1) forwards;
     }
+
+    /* WYSIWYG & Rich Text Display Styling */
+    #entry-wysiwyg h1, #entry-content-view h1 {
+      font-size: 1.875rem;
+      font-weight: 700;
+      font-family: 'Outfit', sans-serif;
+      margin-top: 1.5rem;
+      margin-bottom: 0.75rem;
+      line-height: 1.25;
+    }
+    #entry-wysiwyg h2, #entry-content-view h2 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      font-family: 'Outfit', sans-serif;
+      margin-top: 1.25rem;
+      margin-bottom: 0.5rem;
+      line-height: 1.3;
+    }
+    #entry-wysiwyg ul, #entry-content-view ul {
+      list-style-type: disc;
+      padding-left: 1.5rem;
+      margin-bottom: 1rem;
+    }
+    #entry-wysiwyg ol, #entry-content-view ol {
+      list-style-type: decimal;
+      padding-left: 1.5rem;
+      margin-bottom: 1rem;
+    }
+    #entry-wysiwyg p, #entry-content-view p {
+      margin-bottom: 1rem;
+      line-height: 1.7;
+    }
+    #entry-wysiwyg img, #entry-content-view img {
+      border-radius: 0.75rem;
+      margin: 1.5rem 0;
+      max-width: 100%;
+      height: auto;
+      box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+      display: block;
+    }
+    
+    /* Placeholder for contenteditable */
+    #entry-wysiwyg:empty:before {
+      content: attr(data-placeholder);
+      color: #a3a3a3;
+      font-style: italic;
+    }
+    .dark #entry-wysiwyg:empty:before {
+      color: #525252;
+    }
   </style>
 </head>
 <body class="h-full bg-stone-50 text-stone-800 dark:bg-zinc-950 dark:text-zinc-100 transition-colors duration-300 overflow-hidden">
@@ -75,7 +125,7 @@
     <div id="sidebar-overlay" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-30 md:hidden hidden transition-opacity duration-300" onclick="toggleMobileSidebar(false)"></div>
     
     <!-- Sidebar -->
-    <aside id="sidebar" class="sidebar-transition fixed md:static inset-y-0 left-0 z-40 md:z-20 bg-white dark:bg-zinc-900 border-r border-stone-200/60 dark:border-zinc-800/80 flex flex-col h-full w-80 -translate-x-full md:translate-x-0">
+    <aside id="sidebar" class="sidebar-transition static inset-y-0 left-0 z-20 bg-white dark:bg-zinc-900 border-r border-stone-200/60 dark:border-zinc-800/80 flex flex-col h-full w-80 translate-x-0">
       
       <!-- Sidebar Header -->
       <div id="sidebar-header" class="p-4 border-b border-stone-200/60 dark:border-zinc-800/80 flex flex-col shrink-0">
@@ -92,20 +142,20 @@
             </button>
             
             <!-- Mobile Close Button -->
-            <button onclick="toggleMobileSidebar(false)" class="md:hidden p-1.5 rounded-lg text-neutral-400 dark:text-neutral-500 hover:bg-stone-100 dark:hover:bg-zinc-800 focus:outline-none">
+            <!-- <button onclick="toggleMobileSidebar(false)" class="md:hidden p-1.5 rounded-lg text-neutral-400 dark:text-neutral-500 hover:bg-stone-100 dark:hover:bg-zinc-800 focus:outline-none">
               <i data-lucide="x" class="w-4.5 h-4.5"></i>
-            </button>
+            </button> -->
           </div>
         </div>
         
         <!-- Sidebar view toggles & month navigation (rendered dynamically based on mode) -->
         <div id="sidebar-actions-container" class="mt-4 flex flex-col space-y-3">
-          <div class="flex items-center justify-between">
+          <!-- <div class="flex items-center justify-between">
             <span class="text-xs font-display font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">View Mode</span>
             <button onclick="switchCalendarView()" class="p-1 rounded-md bg-stone-100 dark:bg-zinc-800 text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300 flex items-center space-x-1" title="Toggle Month Grid / Vertical Rail">
               <i id="calendar-view-icon" data-lucide="calendar" class="w-4 h-4"></i>
             </button>
-          </div>
+          </div> -->
           
           <!-- Monthly Calendar Navigation Buttons -->
           <div id="month-nav-container" class="flex items-center justify-between pt-1">
@@ -182,24 +232,59 @@
       </main>
       
     </div>
-  </div>
-
-  <!-- JavaScript Logic -->
+  </div>  <!-- JavaScript Logic -->
   <script>
     // ----------------------------------------------------
     // GLOBAL STATE MANAGEMENT
     // ----------------------------------------------------
     const isMobile = window.innerWidth < 768;
     
+    // Helper: format Date object to YYYY-MM-DD
+    function formatDate(date) {
+      const yyyy = date.getFullYear();
+      const mm = String(date.getMonth() + 1).padStart(2, '0');
+      const dd = String(date.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
     const state = {
-      selectedDate: "2026-07-15", // ISO local date format (YYYY-MM-DD)
+      selectedDate: formatDate(new Date()), // Initialize to local system date
       sidebarMode: isMobile ? "collapsed" : "expanded",   // 'expanded' | 'collapsed'
       calendarView: "grid",       // 'grid' (Month grid) | 'rail' (Infinite Scroll Day Rail)
-      entries: {
-        "2026-07-14": { title: "Project Kickoff", content: "Great meeting with the team today. Discussed roadmap, key deliverables, and client feedback. Excited to build this UI prototype!" },
-        "2026-07-15": { title: "Design Review", content: "Finalized the typography and color palette. Selected Outfit for headings and Inter for reading texts. The soft neutrals give it a high-end editorial feel." },
-        "2026-07-18": { title: "Weekend Hike", content: "Explored the local mountain trails today. Fresh air and beautiful scenery. A perfect refresh for the upcoming week." }
+      entries: {}                 // Cache of loaded entries
+    };
+
+    // ----------------------------------------------------
+    // DATABASE CONNECTION & CONFIG (TURSO)
+    // ----------------------------------------------------
+    let db = null;
+    const dbUrl = "https://vocab-zhutoubaba.aws-ap-northeast-1.turso.io";
+    const dbToken = "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3ODAwNTQ5OTcsImlkIjoiMDE5ZTczOGItNGUwMS03MzNlLWE0ZmItOTkxNDZmNjQxOGRkIiwicmlkIjoiNzJjODViY2QtNWRiZC00MmIyLThhMzktNjAzYmE2YWExNDllIn0.CwERuLGNDuw6g07x1UOgreLh0HBDfT1cs4rspU4Ac8QgCvSLuYanW-tvAYdU9FJMJRPlVhYPrE_3tqc5NR8LDQ";
+    const loadedMonths = new Set();
+    let isDbInitializing = true;
+
+    // UUID Generator
+    function generateUUID() {
+      if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+        return crypto.randomUUID();
       }
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+        const r = Math.random() * 16 | 0;
+        const v = c === 'x' ? r : (r & 0x3 | 0x8);
+        return v.toString(16);
+      });
+    }
+
+    // ----------------------------------------------------
+    // LOCAL EDITOR STATE
+    // ----------------------------------------------------
+    let editorState = {
+      isEditing: false,
+      isDirty: false,
+      date: "",
+      title: "",
+      content: "", // Clean HTML shell (empty src elements)
+      attachments: {} // { [id]: { id, mime_type, data: base64 } }
     };
 
     // ----------------------------------------------------
@@ -207,21 +292,13 @@
     // ----------------------------------------------------
     let currentMonth = new Date(state.selectedDate + 'T00:00:00'); // Tracking month in monthly grid
     let renderedDays = []; // Tracks loaded ISO strings in the vertical timeline
-    let saveTimeout = null;
+    let isFetchingMonth = false;
 
     // Helper: Add days to Date object
     function addDays(date, days) {
       const result = new Date(date);
       result.setDate(result.getDate() + days);
       return result;
-    }
-
-    // Helper: Format Date object to YYYY-MM-DD
-    function formatDate(date) {
-      const yyyy = date.getFullYear();
-      const mm = String(date.getMonth() + 1).padStart(2, '0');
-      const dd = String(date.getDate()).padStart(2, '0');
-      return `${yyyy}-${mm}-${dd}`;
     }
 
     // Helper: Format Month Label (e.g. "AUG '26")
@@ -242,15 +319,244 @@
       return dates;
     }
 
+    // HTML escape utility
+    function escapeHtml(text) {
+      if (!text) return "";
+      const map = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+      };
+      return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+    }
+
+    // HTML summary generator
+    function generateSummary(htmlContent) {
+      if (!htmlContent) return "";
+      const tempDiv = document.createElement("div");
+      tempDiv.innerHTML = htmlContent;
+      const imgs = tempDiv.querySelectorAll("img");
+      imgs.forEach(i => i.remove());
+      const text = tempDiv.textContent || tempDiv.innerText || "";
+      const trimmed = text.replace(/\s+/g, ' ').trim();
+      if (trimmed.length > 150) {
+        return trimmed.substring(0, 147) + "...";
+      }
+      return trimmed;
+    }
+
+    // ----------------------------------------------------
+    // DATABASE INITIALIZATION & MIGRATION
+    // ----------------------------------------------------
+    async function initDatabase() {
+      showDbLoading(true);
+      try {
+        const { createClient } = await import("https://esm.sh/@libsql/client/web");
+        db = createClient({
+          url: dbUrl,
+          authToken: dbToken
+        });
+        
+        // Auto-initialize schema
+        await db.execute(`
+          CREATE TABLE IF NOT EXISTS diary_entries (
+            id TEXT PRIMARY KEY,
+            date TEXT UNIQUE NOT NULL,
+            title TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            content TEXT NOT NULL,
+            created_at INTEGER NOT NULL
+          );
+        `);
+        
+        await db.execute(`
+          CREATE TABLE IF NOT EXISTS entry_attachments (
+            id TEXT PRIMARY KEY,
+            entry_id TEXT NOT NULL,
+            mime_type TEXT NOT NULL,
+            data TEXT NOT NULL,
+            FOREIGN KEY (entry_id) REFERENCES diary_entries(id) ON DELETE CASCADE
+          );
+        `);
+        
+        await db.execute(`CREATE INDEX IF NOT EXISTS idx_entries_date ON diary_entries(date);`);
+        await db.execute(`CREATE INDEX IF NOT EXISTS idx_entries_created ON diary_entries(created_at DESC);`);
+        await db.execute(`CREATE INDEX IF NOT EXISTS idx_attachments_entry ON entry_attachments(entry_id);`);
+        
+        // Seed if empty
+        const countRes = await db.execute("SELECT COUNT(*) as count FROM diary_entries");
+        const count = countRes.rows[0].count;
+        if (Number(count) === 0) {
+          await seedDatabase();
+        }
+        
+        // Find the nearest entry prior to or equal to the system date
+        let initialDate = state.selectedDate;
+        try {
+          const nearestRes = await db.execute({
+            sql: "SELECT date FROM diary_entries WHERE date <= ? ORDER BY date DESC LIMIT 1",
+            args: [initialDate]
+          });
+          if (nearestRes.rows.length > 0) {
+            initialDate = nearestRes.rows[0].date;
+          }
+        } catch (err) {
+          console.error("Error finding nearest entry:", err);
+        }
+        
+        state.selectedDate = initialDate;
+        currentMonth = new Date(initialDate + 'T00:00:00');
+        
+        // Load default current month metadata
+        const currentYear = currentMonth.getFullYear();
+        const currentMonthVal = currentMonth.getMonth();
+        await fetchMonthEntries(currentYear, currentMonthVal);
+        
+        isDbInitializing = false;
+        showDbLoading(false);
+        
+        // Load initial active date details
+        await selectDate(state.selectedDate);
+      } catch (error) {
+        console.error("Database connection failed:", error);
+        showDbError(error.message);
+      }
+    }
+
+    async function seedDatabase() {
+      console.log("Seeding database with default mock entries...");
+      const mockEntries = [
+        {
+          id: generateUUID(),
+          date: "2026-07-14",
+          title: "Project Kickoff",
+          summary: "Great meeting with the team today. Discussed roadmap, key deliverables...",
+          content: "<div><p>Great meeting with the team today. Discussed roadmap, key deliverables, and client feedback. Excited to build this UI prototype!</p></div>",
+          created_at: Math.floor(new Date("2026-07-14T10:00:00").getTime() / 1000)
+        },
+        {
+          id: generateUUID(),
+          date: "2026-07-15",
+          title: "Design Review",
+          summary: "Finalized the typography and color palette. Selected Outfit for headings...",
+          content: "<div><p>Finalized the typography and color palette. Selected Outfit for headings and Inter for reading texts. The soft neutrals give it a high-end editorial feel.</p></div>",
+          created_at: Math.floor(new Date("2026-07-15T10:00:00").getTime() / 1000)
+        },
+        {
+          id: generateUUID(),
+          date: "2026-07-18",
+          title: "Weekend Hike",
+          summary: "Explored the local mountain trails today. Fresh air and beautiful...",
+          content: "<div><p>Explored the local mountain trails today. Fresh air and beautiful scenery. A perfect refresh for the upcoming week.</p></div>",
+          created_at: Math.floor(new Date("2026-07-18T10:00:00").getTime() / 1000)
+        }
+      ];
+      
+      const stmts = mockEntries.map(e => ({
+        sql: `INSERT OR REPLACE INTO diary_entries (id, date, title, summary, content, created_at)
+              VALUES (?, ?, ?, ?, ?, ?)`,
+        args: [e.id, e.date, e.title, e.summary, e.content, e.created_at]
+      }));
+      await db.batch(stmts, "write");
+    }
+
+    function showDbLoading(show) {
+      const container = document.getElementById('editor-container');
+      if (show && container) {
+        container.innerHTML = `
+          <div class="flex-1 flex flex-col items-center justify-center text-center py-12 animate-fade-in h-full">
+            <div class="w-10 h-10 border-4 border-accent-500 border-t-transparent rounded-full animate-spin mb-4"></div>
+            <p class="text-neutral-500 dark:text-neutral-400 text-sm">Connecting to Turso Database...</p>
+          </div>
+        `;
+      }
+    }
+
+    function showDbError(errMsg) {
+      const container = document.getElementById('editor-container');
+      if (container) {
+        container.innerHTML = `
+          <div class="flex-1 flex flex-col items-center justify-center text-center py-12 animate-fade-in h-full">
+            <div class="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/20 flex items-center justify-center mb-6 border border-rose-100/50 dark:border-rose-900/30">
+              <i data-lucide="alert-triangle" class="w-8 h-8 text-rose-500"></i>
+            </div>
+            <h3 class="font-display font-semibold text-lg text-stone-800 dark:text-zinc-200 mb-2">Connection Error</h3>
+            <p class="text-rose-500 max-w-sm mb-6 text-sm leading-relaxed">${errMsg}</p>
+            <button onclick="initDatabase()" class="px-6 py-2.5 bg-accent-600 hover:bg-accent-700 text-white rounded-xl font-medium shadow-md transition-all flex items-center space-x-2">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              <span>Retry Connection</span>
+            </button>
+          </div>
+        `;
+        lucide.createIcons();
+      }
+    }
+
+    // ----------------------------------------------------
+    // BACKGROUND & ON-DEMAND LOADING PIPELINES
+    // ----------------------------------------------------
+    async function fetchMonthEntries(year, month) {
+      if (!db || isFetchingMonth) return;
+      const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`;
+      if (loadedMonths.has(monthStr)) return;
+      
+      isFetchingMonth = true;
+      try {
+        const res = await db.execute({
+          sql: "SELECT id, date, title, summary FROM diary_entries WHERE date LIKE ?",
+          args: [`${monthStr}-%`]
+        });
+        
+        for (const row of res.rows) {
+          if (!state.entries[row.date]) {
+            state.entries[row.date] = {
+              id: row.id,
+              title: row.title,
+              summary: row.summary,
+              content: undefined, // loaded on-demand
+              attachments: undefined // loaded on-demand
+            };
+          } else {
+            state.entries[row.date].id = row.id;
+            state.entries[row.date].title = row.title;
+            state.entries[row.date].summary = row.summary;
+          }
+        }
+        loadedMonths.add(monthStr);
+      } catch (err) {
+        console.error("Error fetching entries for month:", err);
+      } finally {
+        isFetchingMonth = false;
+      }
+    }
+
+    async function checkAndBackgroundLoadMonth(dateStr) {
+      if (!db) return;
+      const dateObj = new Date(dateStr + 'T00:00:00');
+      const year = dateObj.getFullYear();
+      const month = dateObj.getMonth();
+      const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`;
+      if (!loadedMonths.has(monthStr)) {
+        await fetchMonthEntries(year, month);
+        // Refresh UI indicators on loaded
+        updateSidebarSelection();
+      }
+    }
+
     // ----------------------------------------------------
     // APP INITIALIZATION
     // ----------------------------------------------------
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
       // Setup icons
       lucide.createIcons();
       
       // Initialize dark mode theme
       initDarkMode();
+
+      // Initialize Database Connection asynchronously
+      await initDatabase();
       
       // Setup sidebar width based on starting state
       const sidebar = document.getElementById('sidebar');
@@ -277,6 +583,7 @@
       updateSidebarHeaderUI();
       renderEditor();
       updateSidebarSelection();
+      
       
       // Add Scroll Listener to the rail container (Throttled)
       const railContainer = document.getElementById('rail-container');
@@ -344,12 +651,10 @@
 
     function createGridCellDOM(dateStr, dayNum, isPadding) {
       const isSelected = dateStr === state.selectedDate;
-      const hasEntry = !!state.entries[dateStr];
       const entry = state.entries[dateStr];
-      const entryHasText = entry && (entry.title.trim().length > 0 || entry.content.trim().length > 0);
+      const entryHasText = entry && (entry.title.trim().length > 0 || (entry.summary && entry.summary.trim().length > 0));
       
       const cell = document.createElement('button');
-      // Set styles: prominent Indigo badge for selected, soft hover/muted otherwise
       cell.className = `aspect-square flex flex-col items-center justify-between py-1.5 rounded-lg transition-all duration-200 cursor-pointer focus:outline-none relative ${
         isPadding 
           ? 'opacity-30 hover:opacity-50 text-neutral-400 dark:text-neutral-600' 
@@ -395,11 +700,13 @@
       const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
       const isSelected = dateStr === state.selectedDate;
       const entry = state.entries[dateStr];
-      const entryHasText = entry && (entry.title.trim().length > 0 || entry.content.trim().length > 0);
+      const entryHasText = entry && (entry.title.trim().length > 0 || (entry.summary && entry.summary.trim().length > 0));
+      
+      // Load background data for rail months dynamically
+      checkAndBackgroundLoadMonth(dateStr);
       
       const card = document.createElement('button');
-      // Collapsed width w-20 corresponds to ~80px. Style card as tight circle/rounded button.
-      card.className = `w-full py-3 px-1 flex flex-col items-center justify-center rounded-xl transition-all duration-200 cursor-pointer focus:outline-none ${
+      card.className = `w-full py-0 px-0 flex flex-col items-center justify-center rounded-xl transition-all duration-200 cursor-pointer focus:outline-none ${
         isSelected 
           ? 'bg-accent-600 text-white shadow-md shadow-accent-600/30 dark:shadow-none scale-105' 
           : 'hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400'
@@ -409,8 +716,8 @@
 
       card.innerHTML = `
         <span class="text-[9px] uppercase tracking-wider ${isSelected ? 'text-accent-200' : 'text-neutral-400 dark:text-neutral-500'} font-medium font-display">${dayName}</span>
-        <span class="text-base font-semibold mt-0.5 font-display">${dayNum}</span>
-        <span class="entry-dot w-1.5 h-1.5 rounded-full mt-1.5 transition-all duration-200 ${entryHasText ? (isSelected ? 'bg-white' : 'bg-accent-500') : 'bg-transparent'}"></span>
+        <span class="text-base font-semibold mt-0 font-display">${dayNum}</span>
+        <span class="entry-dot w-1.5 h-1.5 rounded-full mt-0 transition-all duration-200 ${entryHasText ? (isSelected ? 'bg-white' : 'bg-accent-500') : 'bg-transparent'}"></span>
       `;
       return card;
     }
@@ -591,15 +898,40 @@
     // ----------------------------------------------------
 
     // Unified selector triggers updates on both sidebar views & main editor
-    function selectDate(dateStr) {
+    async function selectDate(dateStr) {
+      if (editorState.isEditing && editorState.isDirty) {
+        if (!confirm("You have unsaved changes. Are you sure you want to discard them?")) {
+          return;
+        }
+      }
+      
+      editorState.isEditing = false;
+      editorState.isDirty = false;
+      
       state.selectedDate = dateStr;
       
       // Adjust Grid month position if selected date falls outside currently displayed month
       const targetMonthDate = new Date(dateStr + 'T00:00:00');
-      if (currentMonth.getMonth() !== targetMonthDate.getMonth() || currentMonth.getFullYear() !== targetMonthDate.getFullYear()) {
-        currentMonth = new Date(targetMonthDate.getFullYear(), targetMonthDate.getMonth(), 1);
+      const targetYear = targetMonthDate.getFullYear();
+      const targetMonthVal = targetMonthDate.getMonth();
+      
+      if (currentMonth.getMonth() !== targetMonthVal || currentMonth.getFullYear() !== targetYear) {
+        currentMonth = new Date(targetYear, targetMonthVal, 1);
         if (state.calendarView === 'grid') {
           renderGridCalendar();
+        }
+      }
+      
+      // Ensure month data is loaded from db
+      const monthStr = `${targetYear}-${String(targetMonthVal + 1).padStart(2, '0')}`;
+      if (!loadedMonths.has(monthStr) && db) {
+        showEditorLoading();
+        await fetchMonthEntries(targetYear, targetMonthVal);
+        if (state.calendarView === 'grid') {
+          renderGridCalendar();
+        } else {
+          renderedDays = initRailDates(dateStr);
+          renderInitialRail();
         }
       }
       
@@ -614,11 +946,70 @@
       }
       
       updateSidebarSelection();
+      
+      // Fetch full content & attachments on-demand
+      const entry = state.entries[dateStr];
+      if (entry && (entry.content === undefined || entry.attachments === undefined) && db) {
+        showEditorLoading();
+        try {
+          const detailRes = await db.execute({
+            sql: "SELECT content FROM diary_entries WHERE id = ?",
+            args: [entry.id]
+          });
+          const attachRes = await db.execute({
+            sql: "SELECT id, mime_type, data FROM entry_attachments WHERE entry_id = ?",
+            args: [entry.id]
+          });
+          
+          entry.content = detailRes.rows[0]?.content || "";
+          
+          const attachmentsMap = {};
+          for (const row of attachRes.rows) {
+            attachmentsMap[row.id] = {
+              id: row.id,
+              mime_type: row.mime_type,
+              data: row.data
+            };
+          }
+          entry.attachments = attachmentsMap;
+        } catch (err) {
+          console.error("Error loading entry details:", err);
+          showEditorError("Failed to load entry details.");
+          return;
+        }
+      }
+      
       renderEditor();
       
       // If mobile, automatically slide drawer away on select
       if (isMobile) {
         toggleMobileSidebar(false);
+      }
+    }
+
+    function showEditorLoading() {
+      const container = document.getElementById('editor-container');
+      if (container) {
+        container.innerHTML = `
+          <div class="flex-1 flex flex-col items-center justify-center text-center py-12 animate-fade-in h-full">
+            <div class="w-8 h-8 border-3 border-accent-500 border-t-transparent rounded-full animate-spin mb-3"></div>
+            <p class="text-neutral-400 dark:text-neutral-500 text-xs">Loading entry details...</p>
+          </div>
+        `;
+      }
+    }
+
+    function showEditorError(msg) {
+      const container = document.getElementById('editor-container');
+      if (container) {
+        container.innerHTML = `
+          <div class="flex-1 flex flex-col items-center justify-center text-center py-12 animate-fade-in h-full">
+            <div class="text-rose-500 mb-3"><i data-lucide="alert-circle" class="w-8 h-8 mx-auto"></i></div>
+            <p class="text-neutral-500 dark:text-neutral-400 text-sm mb-4">${msg}</p>
+            <button onclick="selectDate(state.selectedDate)" class="px-4 py-2 bg-accent-600 hover:bg-accent-700 text-white rounded-lg text-xs font-medium transition-all">Retry</button>
+          </div>
+        `;
+        lucide.createIcons();
       }
     }
 
@@ -629,7 +1020,7 @@
       if (prevGridActive) {
         const prevDate = prevGridActive.getAttribute('data-grid-date');
         const entry = state.entries[prevDate];
-        const entryHasText = entry && (entry.title.trim().length > 0 || entry.content.trim().length > 0);
+        const entryHasText = entry && (entry.title.trim().length > 0 || (entry.summary && entry.summary.trim().length > 0));
         
         prevGridActive.className = `aspect-square flex flex-col items-center justify-between py-1.5 rounded-lg transition-all duration-200 cursor-pointer focus:outline-none relative hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300`;
         const dot = prevGridActive.querySelector('.entry-dot');
@@ -652,25 +1043,25 @@
       if (prevRailActive) {
         const prevDate = prevRailActive.getAttribute('data-date');
         const entry = state.entries[prevDate];
-        const entryHasText = entry && (entry.title.trim().length > 0 || entry.content.trim().length > 0);
+        const entryHasText = entry && (entry.title.trim().length > 0 || (entry.summary && entry.summary.trim().length > 0));
         
-        prevRailActive.className = `w-full py-3 px-1 flex flex-col items-center justify-center rounded-xl transition-all duration-200 cursor-pointer focus:outline-none hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400`;
+        prevRailActive.className = `w-full py-0 px-0 flex flex-col items-center justify-center rounded-xl transition-all duration-200 cursor-pointer focus:outline-none hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400`;
         const label = prevRailActive.querySelector('span:first-child');
         if (label) label.className = `text-[9px] uppercase tracking-wider text-neutral-400 dark:text-neutral-500 font-medium font-display`;
         const dot = prevRailActive.querySelector('.entry-dot');
         if (dot) {
-          dot.className = `entry-dot w-1.5 h-1.5 rounded-full mt-1.5 transition-all duration-200 ${entryHasText ? 'bg-accent-500' : 'bg-transparent'}`;
+          dot.className = `entry-dot w-1.5 h-1.5 rounded-full mt-0 transition-all duration-200 ${entryHasText ? 'bg-accent-500' : 'bg-transparent'}`;
         }
       }
       
       const newRailActive = document.querySelector(`[data-date="${state.selectedDate}"]`);
       if (newRailActive) {
-        newRailActive.className = `w-full py-3 px-1 flex flex-col items-center justify-center rounded-xl transition-all duration-200 cursor-pointer focus:outline-none bg-accent-600 text-white shadow-md shadow-accent-600/30 dark:shadow-none scale-105`;
+        newRailActive.className = `w-full py-0 px-0 flex flex-col items-center justify-center rounded-xl transition-all duration-200 cursor-pointer focus:outline-none bg-accent-600 text-white shadow-md shadow-accent-600/30 dark:shadow-none scale-105`;
         const label = newRailActive.querySelector('span:first-child');
         if (label) label.className = `text-[9px] uppercase tracking-wider text-accent-200 font-medium font-display`;
         const dot = newRailActive.querySelector('.entry-dot');
         if (dot) {
-          dot.className = `entry-dot w-1.5 h-1.5 rounded-full mt-1.5 transition-all duration-200 bg-white`;
+          dot.className = `entry-dot w-1.5 h-1.5 rounded-full mt-0 transition-all duration-200 bg-white`;
         }
       }
     }
@@ -716,7 +1107,6 @@
       const toggleIcon = document.getElementById('toggle-sidebar-icon');
       const actionContainer = document.getElementById('sidebar-actions-container');
       const monthNav = document.getElementById('month-nav-container');
-      const viewIcon = document.getElementById('calendar-view-icon');
       const stamp = document.querySelector('.brand-stamp');
       
       if (state.sidebarMode === 'expanded') {
@@ -730,9 +1120,6 @@
             monthNav.classList.add('hidden');
           }
         }
-        if (viewIcon) {
-          viewIcon.setAttribute('data-lucide', state.calendarView === 'grid' ? 'list' : 'calendar');
-        }
         if (stamp) stamp.innerText = "Chronicle";
       } else {
         if (brandText) brandText.classList.add('hidden');
@@ -743,32 +1130,28 @@
       lucide.createIcons();
     }
 
-    // Toggle button in expanded mode header to force swap of calendar view
-    function switchCalendarView() {
-      state.calendarView = state.calendarView === 'grid' ? 'rail' : 'grid';
-      const gridView = document.getElementById('grid-view');
-      const railView = document.getElementById('rail-view');
+    // Prev / Next month navigation inside Monthly Grid header
+    async function navigateMonth(direction) {
+      if (editorState.isEditing && editorState.isDirty) {
+        if (!confirm("You have unsaved changes. Are you sure you want to discard them?")) {
+          return;
+        }
+      }
+      editorState.isEditing = false;
+      editorState.isDirty = false;
       
-      if (state.calendarView === 'grid') {
-        gridView.classList.remove('hidden');
-        railView.classList.add('hidden');
-        currentMonth = new Date(state.selectedDate + 'T00:00:00');
-        renderGridCalendar();
-      } else {
-        gridView.classList.add('hidden');
-        railView.classList.remove('hidden');
-        renderedDays = initRailDates(state.selectedDate);
-        renderInitialRail();
+      currentMonth.setMonth(currentMonth.getMonth() + direction);
+      const year = currentMonth.getFullYear();
+      const month = currentMonth.getMonth();
+      const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`;
+      
+      if (!loadedMonths.has(monthStr) && db) {
+        showEditorLoading();
+        await fetchMonthEntries(year, month);
       }
       
-      updateSidebarHeaderUI();
-      updateSidebarSelection();
-    }
-
-    // Prev / Next month navigation inside Monthly Grid header
-    function navigateMonth(direction) {
-      currentMonth.setMonth(currentMonth.getMonth() + direction);
       renderGridCalendar();
+      renderEditor();
     }
 
     // Prev / Next day navigation in the Right Editorial Header
@@ -791,21 +1174,13 @@
 
     // Mobile Slider Open / Close Drawer
     function toggleMobileSidebar(isOpen) {
-      const sidebar = document.getElementById('sidebar');
-      const overlay = document.getElementById('sidebar-overlay');
-      
       if (isOpen) {
-        sidebar.classList.remove('-translate-x-full');
-        overlay.classList.remove('hidden');
-        
         // Force rail rendering on mobile drawer default
         if (state.sidebarMode === 'collapsed') {
           renderedDays = initRailDates(state.selectedDate);
           renderInitialRail();
         }
       } else {
-        sidebar.classList.add('-translate-x-full');
-        overlay.classList.add('hidden');
       }
     }
 
@@ -820,33 +1195,125 @@
       const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
       document.getElementById('active-date-display').innerText = dateObj.toLocaleDateString('en-US', dateOptions);
       
+      if (isDbInitializing) {
+        showDbLoading(true);
+        return;
+      }
+      
       const entry = state.entries[state.selectedDate];
       
-      if (entry) {
+      if (editorState.isEditing) {
+        // Edit Mode Rich Text Editor
+        let editableHtml = editorState.content;
+        
+        // Reconstruct local image URLs for preview in the editor
+        const tempDiv = document.createElement("div");
+        tempDiv.innerHTML = editableHtml;
+        const imgs = tempDiv.querySelectorAll("img[data-attachment-id]");
+        imgs.forEach(img => {
+          const id = img.getAttribute("data-attachment-id");
+          const att = editorState.attachments[id];
+          if (att) {
+            img.src = `data:${att.mime_type};base64,${att.data}`;
+          }
+        });
+        editableHtml = tempDiv.innerHTML;
+        
+        container.innerHTML = `
+          <div class="flex-1 flex flex-col space-y-4 animate-fade-in h-full">
+            <!-- Edit Mode Header Actions -->
+            <div class="flex items-center justify-between text-xs text-neutral-400 dark:text-neutral-500 font-display shrink-0 pb-2 border-b border-stone-200/40 dark:border-zinc-800/40">
+              <div class="flex items-center space-x-1.5">
+                <span class="w-1.5 h-1.5 rounded-full ${editorState.isDirty ? 'bg-amber-500 animate-pulse' : 'bg-stone-300 dark:bg-zinc-700'}"></span>
+                <span id="save-status">${editorState.isDirty ? 'Unsaved changes' : 'All changes loaded'}</span>
+              </div>
+              <div class="flex items-center space-x-2">
+                <button onclick="cancelEditing()" class="px-3 py-1.5 text-stone-600 dark:text-zinc-400 hover:text-stone-800 dark:hover:text-zinc-200 hover:bg-stone-100 dark:hover:bg-zinc-800 rounded-lg transition-all font-medium focus:outline-none">
+                  Cancel
+                </button>
+                <button id="save-btn" onclick="saveActiveEntry()" ${!editorState.isDirty ? 'disabled' : ''} class="px-4 py-1.5 bg-accent-600 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-accent-700 text-white rounded-lg transition-all font-medium shadow-md shadow-accent-600/10 flex items-center space-x-1.5 focus:outline-none">
+                  <span id="save-btn-text">Save Changes</span>
+                  <div id="save-btn-spinner" class="hidden w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                </button>
+              </div>
+            </div>
+            
+            <input type="text" id="entry-title" value="${escapeHtml(editorState.title)}" placeholder="Untitled Entry"
+              class="w-full text-2xl md:text-3xl font-display font-bold bg-transparent text-stone-900 dark:text-zinc-100 border-none outline-none focus:ring-0 focus:outline-none placeholder-neutral-300 dark:placeholder-zinc-700 tracking-tight shrink-0"
+              oninput="handleEditorInputChange()" />
+              
+            <!-- WYSIWYG Editor Toolbar -->
+            <div class="flex flex-wrap items-center gap-0.5 p-1 bg-stone-100 dark:bg-zinc-800/50 rounded-lg select-none shrink-0 border border-stone-200/50 dark:border-zinc-800/30">
+              <button onclick="formatDoc('bold')" class="p-1.5 rounded hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 focus:outline-none" title="Bold"><i data-lucide="bold" class="w-4 h-4"></i></button>
+              <button onclick="formatDoc('italic')" class="p-1.5 rounded hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 focus:outline-none" title="Italic"><i data-lucide="italic" class="w-4 h-4"></i></button>
+              <button onclick="formatDoc('underline')" class="p-1.5 rounded hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 focus:outline-none" title="Underline"><i data-lucide="underline" class="w-4 h-4"></i></button>
+              <div class="w-px h-5 bg-stone-200 dark:bg-zinc-700 mx-1"></div>
+              <button onclick="formatDoc('formatBlock', '<h1>')" class="p-1 rounded hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 font-display font-bold text-xs w-6 h-6 flex items-center justify-center focus:outline-none" title="Heading 1">H1</button>
+              <button onclick="formatDoc('formatBlock', '<h2>')" class="p-1 rounded hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 font-display font-bold text-xs w-6 h-6 flex items-center justify-center focus:outline-none" title="Heading 2">H2</button>
+              <div class="w-px h-5 bg-stone-200 dark:bg-zinc-700 mx-1"></div>
+              <button onclick="formatDoc('insertUnorderedList')" class="p-1.5 rounded hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 focus:outline-none" title="Bullet List"><i data-lucide="list" class="w-4 h-4"></i></button>
+              <button onclick="formatDoc('insertOrderedList')" class="p-1.5 rounded hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 focus:outline-none" title="Numbered List"><i data-lucide="list-ordered" class="w-4 h-4"></i></button>
+              <div class="w-px h-5 bg-stone-200 dark:bg-zinc-700 mx-1"></div>
+              <button onclick="triggerImageUpload()" class="p-1.5 rounded hover:bg-stone-200 dark:hover:bg-zinc-700 text-stone-700 dark:text-zinc-300 focus:outline-none" title="Insert Image"><i data-lucide="image" class="w-4 h-4"></i></button>
+              <input type="file" id="hidden-file-input" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event)" />
+            </div>
+            
+            <!-- WYSIWYG Editable Pane -->
+            <div id="entry-wysiwyg" contenteditable="true" data-placeholder="Write your thoughts, plans, or drag-and-drop images here..."
+              class="w-full flex-1 bg-transparent text-stone-700 dark:text-zinc-300 border-none outline-none focus:ring-0 focus:outline-none resize-none placeholder-neutral-300 dark:placeholder-zinc-700 leading-relaxed text-base md:text-lg min-h-[350px] overflow-y-auto"
+              oninput="handleEditorInputChange()"
+              ondragover="handleDragOver(event)"
+              ondragleave="this.classList.remove('bg-stone-50/50', 'dark:bg-zinc-800/20', 'border-2', 'border-dashed', 'border-accent-500/50')"
+              ondrop="handleDrop(event)">${editableHtml}</div>
+          </div>
+        `;
+        lucide.createIcons();
+      } else if (entry) {
+        // View Mode Panel
+        let displayHtml = entry.content;
+        
+        // Populate image sources dynamically using cached base64
+        const tempDiv = document.createElement("div");
+        tempDiv.innerHTML = displayHtml;
+        const imgs = tempDiv.querySelectorAll("img[data-attachment-id]");
+        imgs.forEach(img => {
+          const id = img.getAttribute("data-attachment-id");
+          const att = entry.attachments?.[id];
+          if (att) {
+            img.src = `data:${att.mime_type};base64,${att.data}`;
+          } else {
+            img.remove(); // Remove orphaned images
+          }
+        });
+        displayHtml = tempDiv.innerHTML;
+        
         container.innerHTML = `
           <div class="flex-1 flex flex-col space-y-6 animate-fade-in h-full">
-            <div class="flex items-center justify-between text-xs text-neutral-400 dark:text-neutral-500 font-display">
+            <div class="flex items-center justify-between text-xs text-neutral-400 dark:text-neutral-500 font-display shrink-0">
               <div class="flex items-center space-x-1.5">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span id="save-status">Saved in real-time</span>
+                <button onclick="startEditing()" class="px-3 py-1.5 bg-accent-50 hover:bg-accent-100 dark:bg-zinc-800 dark:hover:bg-zinc-700/80 text-accent-600 dark:text-accent-400 rounded-lg flex items-center space-x-1.5 transition-all font-semibold focus:outline-none">
+                  <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                  <span>Edit Entry</span>
+                </button>
               </div>
-              <button onclick="deleteActiveEntry()" class="text-rose-500 hover:text-rose-600 dark:hover:text-rose-400 flex items-center space-x-1 transition-all focus:outline-none">
+              <button onclick="deleteActiveEntry()" class="text-rose-500 hover:text-rose-600 dark:hover:text-rose-400 flex items-center space-x-1 transition-all focus:outline-none font-medium">
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                <span class="font-medium">Delete Entry</span>
+                <span>Delete Entry</span>
               </button>
             </div>
             
-            <input type="text" id="entry-title" value="${entry.title}" placeholder="Untitled Entry"
-              class="w-full text-2xl md:text-3xl font-display font-bold bg-transparent text-stone-900 dark:text-zinc-100 border-none outline-none focus:ring-0 focus:outline-none placeholder-neutral-300 dark:placeholder-zinc-700 tracking-tight"
-              oninput="handleEditorInput()" />
+            <h2 class="w-full text-2xl md:text-3xl font-display font-bold text-stone-900 dark:text-zinc-100 tracking-tight shrink-0">
+              ${escapeHtml(entry.title || "Untitled Entry")}
+            </h2>
               
-            <textarea id="entry-content" placeholder="Write your thoughts..."
-              class="w-full flex-1 bg-transparent text-stone-700 dark:text-zinc-300 border-none outline-none focus:ring-0 focus:outline-none resize-none placeholder-neutral-300 dark:placeholder-zinc-700 leading-relaxed text-base md:text-lg min-h-[300px]"
-              oninput="handleEditorInput()">${entry.content}</textarea>
+            <div id="entry-content-view" class="w-full flex-1 text-stone-700 dark:text-zinc-300 leading-relaxed text-base md:text-lg min-h-[300px] overflow-y-auto prose dark:prose-invert">
+              ${displayHtml || `<p class="italic text-neutral-400 dark:text-neutral-500">This entry has no text content. Click Edit to add some writing.</p>`}
+            </div>
           </div>
         `;
         lucide.createIcons();
       } else {
+        // Empty State View
         container.innerHTML = `
           <div class="flex-1 flex flex-col items-center justify-center text-center py-12 animate-fade-in">
             <div class="w-20 h-20 rounded-2xl bg-indigo-50 dark:bg-indigo-950/30 flex items-center justify-center mb-6 border border-indigo-100/50 dark:border-indigo-900/30 shadow-inner">
@@ -866,103 +1333,388 @@
       }
     }
 
-    // Handles live keystroke inputs, saving state and drawing the active calendar dot indicator in real-time
-    function handleEditorInput() {
-      const titleInput = document.getElementById('entry-title');
-      const contentInput = document.getElementById('entry-content');
-      if (!titleInput || !contentInput) return;
-      
-      const title = titleInput.value;
-      const content = contentInput.value;
-      
-      if (!state.entries[state.selectedDate]) {
-        state.entries[state.selectedDate] = { title: '', content: '' };
+    // ----------------------------------------------------
+    // EDIT MODE INTERACTION & LOCAL STATE SYNC
+    // ----------------------------------------------------
+    function startEditing() {
+      const entry = state.entries[state.selectedDate];
+      editorState.isEditing = true;
+      editorState.isDirty = false;
+      editorState.date = state.selectedDate;
+      editorState.title = entry ? entry.title : "";
+      editorState.content = entry ? entry.content : "";
+      editorState.attachments = entry && entry.attachments ? { ...entry.attachments } : {};
+      renderEditor();
+    }
+
+    function cancelEditing() {
+      if (editorState.isDirty && !confirm("Discard unsaved changes?")) {
+        return;
       }
-      state.entries[state.selectedDate].title = title;
-      state.entries[state.selectedDate].content = content;
-      
-      // Animating saved indicator
-      const status = document.getElementById('save-status');
-      if (status) {
-        status.innerText = 'Saving...';
-      }
-      
-      clearTimeout(saveTimeout);
-      saveTimeout = setTimeout(() => {
-        if (status) {
-          status.innerText = 'Saved in real-time';
-        }
-      }, 500);
-      
-      const hasContent = title.trim().length > 0 || content.trim().length > 0;
-      
-      // Localized DOM manipulation updates the dot indicators immediately
-      // Mode A (Grid)
-      const gridCell = document.querySelector(`[data-grid-date="${state.selectedDate}"]`);
-      if (gridCell) {
-        const dot = gridCell.querySelector('.entry-dot');
-        if (dot) {
-          dot.className = `entry-dot w-1 h-1 rounded-full transition-all duration-200 ${hasContent ? 'bg-white' : 'bg-transparent'}`;
-        }
-      }
-      
-      // Mode B (Rail)
-      const railCard = document.querySelector(`[data-date="${state.selectedDate}"]`);
-      if (railCard) {
-        const dot = railCard.querySelector('.entry-dot');
-        if (dot) {
-          dot.className = `entry-dot w-1.5 h-1.5 rounded-full mt-1.5 transition-all duration-200 ${hasContent ? 'bg-white' : 'bg-transparent'}`;
-        }
-      }
+      editorState.isEditing = false;
+      editorState.isDirty = false;
+      renderEditor();
     }
 
     function createEntry() {
-      state.entries[state.selectedDate] = { title: '', content: '' };
+      editorState.isEditing = true;
+      editorState.isDirty = true; // Make it dirty initially to allow saving empty structure
+      editorState.date = state.selectedDate;
+      editorState.title = "";
+      editorState.content = "";
+      editorState.attachments = {};
       renderEditor();
       
       const titleInput = document.getElementById('entry-title');
-      if (titleInput) {
-        titleInput.focus();
+      if (titleInput) titleInput.focus();
+    }
+
+    function formatDoc(cmd, val = null) {
+      document.execCommand(cmd, false, val);
+      const editor = document.getElementById('entry-wysiwyg');
+      if (editor) editor.focus();
+      handleEditorInputChange();
+    }
+
+    function handleEditorInputChange() {
+      const titleInput = document.getElementById('entry-title');
+      const wysiwyg = document.getElementById('entry-wysiwyg');
+      if (!titleInput || !wysiwyg) return;
+      
+      const currentTitle = titleInput.value;
+      const currentContent = wysiwyg.innerHTML;
+      
+      // Extract active attachment IDs
+      const tempDiv = document.createElement("div");
+      tempDiv.innerHTML = currentContent;
+      const activeAttachmentIds = Array.from(tempDiv.querySelectorAll("img[data-attachment-id]"))
+        .map(img => img.getAttribute("data-attachment-id"));
+      
+      const origEntry = state.entries[state.selectedDate];
+      const origTitle = origEntry ? origEntry.title : "";
+      
+      // Clean HTML strings for structural comparison (ignore src attribute differences)
+      const origDiv = document.createElement("div");
+      origDiv.innerHTML = origEntry ? origEntry.content : "";
+      const origImgs = origDiv.querySelectorAll("img[data-attachment-id]");
+      origImgs.forEach(i => i.setAttribute("src", ""));
+      const normalizedOrigContent = origDiv.innerHTML;
+      
+      const currentImgs = tempDiv.querySelectorAll("img[data-attachment-id]");
+      currentImgs.forEach(i => i.setAttribute("src", ""));
+      const normalizedCurrentContent = tempDiv.innerHTML;
+      
+      let isDirty = (currentTitle !== origTitle) || (normalizedCurrentContent !== normalizedOrigContent);
+      
+      const origAttachmentIds = origEntry && origEntry.attachments ? Object.keys(origEntry.attachments) : [];
+      if (activeAttachmentIds.length !== origAttachmentIds.length || activeAttachmentIds.some(id => !origAttachmentIds.includes(id))) {
+        isDirty = true;
       }
       
-      // Set empty indicator dot
-      const gridCell = document.querySelector(`[data-grid-date="${state.selectedDate}"]`);
-      if (gridCell) {
-        const dot = gridCell.querySelector('.entry-dot');
-        if (dot) {
-          dot.className = `entry-dot w-1 h-1 rounded-full transition-all duration-200 bg-white`;
+      editorState.isDirty = isDirty;
+      editorState.title = currentTitle;
+      editorState.content = normalizedCurrentContent;
+      
+      const saveBtn = document.getElementById('save-btn');
+      if (saveBtn) {
+        saveBtn.disabled = !isDirty;
+      }
+      
+      const saveStatus = document.getElementById('save-status');
+      if (saveStatus) {
+        saveStatus.innerText = isDirty ? 'Unsaved changes' : 'All changes loaded';
+      }
+    }
+
+    // ----------------------------------------------------
+    // IMAGE HANDLING & CANVAS COMPRESSION UTILS
+    // ----------------------------------------------------
+    function triggerImageUpload() {
+      const input = document.getElementById('hidden-file-input');
+      if (input) input.click();
+    }
+
+    async function handleImageUpload(e) {
+      const files = e.target.files;
+      if (!files || files.length === 0) return;
+      await processImageFiles(files);
+      e.target.value = "";
+    }
+
+    function handleDragOver(e) {
+      e.preventDefault();
+      const wysiwyg = document.getElementById('entry-wysiwyg');
+      if (wysiwyg) {
+        wysiwyg.classList.add('bg-stone-50/50', 'dark:bg-zinc-800/20', 'border-2', 'border-dashed', 'border-accent-500/50');
+      }
+    }
+
+    async function handleDrop(e) {
+      e.preventDefault();
+      const wysiwyg = document.getElementById('entry-wysiwyg');
+      if (wysiwyg) {
+        wysiwyg.classList.remove('bg-stone-50/50', 'dark:bg-zinc-800/20', 'border-2', 'border-dashed', 'border-accent-500/50');
+      }
+      const files = e.dataTransfer.files;
+      if (files && files.length > 0) {
+        await processImageFiles(files);
+      }
+    }
+
+    async function processImageFiles(files) {
+      const wysiwyg = document.getElementById('entry-wysiwyg');
+      if (!wysiwyg) return;
+      wysiwyg.focus();
+      
+      for (const file of files) {
+        if (!file.type.startsWith('image/')) continue;
+        
+        const tempId = generateUUID();
+        try {
+          const compressedBlob = await compressImageToBlob(file);
+          const base64Data = await blobToBase64(compressedBlob);
+          const tempUrl = URL.createObjectURL(compressedBlob);
+          
+          editorState.attachments[tempId] = {
+            id: tempId,
+            mime_type: 'image/webp',
+            data: base64Data
+          };
+          
+          const imgHtml = `<img src="${tempUrl}" data-attachment-id="${tempId}" class="rounded-xl my-4 max-w-full h-auto shadow-sm select-none" />`;
+          insertHtmlAtCursor(imgHtml);
+        } catch (err) {
+          console.error("Image processing failed:", err);
+          alert("Failed to process image: " + err.message);
         }
       }
-      const railCard = document.querySelector(`[data-date="${state.selectedDate}"]`);
-      if (railCard) {
-        const dot = railCard.querySelector('.entry-dot');
-        if (dot) {
-          dot.className = `entry-dot w-1.5 h-1.5 rounded-full mt-1.5 transition-all duration-200 bg-white`;
+      handleEditorInputChange();
+    }
+
+    function compressImageToBlob(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let width = img.width;
+            let height = img.height;
+            
+            // Limit max width to 1200px preserving ratio
+            const MAX_WIDTH = 1200;
+            if (width > MAX_WIDTH) {
+              height = Math.round((height * MAX_WIDTH) / width);
+              width = MAX_WIDTH;
+            }
+            
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            
+            canvas.toBlob((blob) => {
+              if (blob) {
+                resolve(blob);
+              } else {
+                canvas.toBlob((fallbackBlob) => {
+                  resolve(fallbackBlob);
+                }, 'image/jpeg', 0.8);
+              }
+            }, 'image/webp', 0.8);
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const base64String = reader.result.split(',')[1];
+          resolve(base64String);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function insertHtmlAtCursor(html) {
+      const sel = window.getSelection();
+      if (sel.getRangeAt && sel.rangeCount) {
+        const range = sel.getRangeAt(0);
+        const container = document.getElementById('entry-wysiwyg');
+        if (container && container.contains(range.commonAncestorContainer)) {
+          range.deleteContents();
+          
+          const el = document.createElement("div");
+          el.innerHTML = html;
+          const frag = document.createDocumentFragment();
+          let node;
+          let lastNode;
+          while ((node = el.firstChild)) {
+            lastNode = frag.appendChild(node);
+          }
+          range.insertNode(frag);
+          
+          if (lastNode) {
+            range.setStartAfter(lastNode);
+            range.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+          return;
+        }
+      }
+      
+      const container = document.getElementById('entry-wysiwyg');
+      if (container) {
+        container.innerHTML += html;
+      }
+    }
+
+    // ----------------------------------------------------
+    // PERSISTENCE ACTIONS & DELETE HANDLERS
+    // ----------------------------------------------------
+    async function saveActiveEntry() {
+      if (!db || !editorState.isDirty) return;
+      
+      const titleInput = document.getElementById('entry-title');
+      const wysiwyg = document.getElementById('entry-wysiwyg');
+      if (!titleInput || !wysiwyg) return;
+      
+      const title = titleInput.value.trim();
+      const contentHtml = wysiwyg.innerHTML;
+      
+      // Parse active attachments present in HTML
+      const tempDiv = document.createElement("div");
+      tempDiv.innerHTML = contentHtml;
+      const imgs = tempDiv.querySelectorAll("img[data-attachment-id]");
+      const activeAttachmentIds = Array.from(imgs).map(i => i.getAttribute("data-attachment-id"));
+      
+      // Strip src attribute to prevent storing base64 inside the main entries text column
+      imgs.forEach(i => i.setAttribute("src", ""));
+      const contentHtmlShell = tempDiv.innerHTML;
+      
+      const summary = generateSummary(contentHtmlShell);
+      
+      // UI feedback loading state
+      const saveBtnText = document.getElementById('save-btn-text');
+      const saveBtnSpinner = document.getElementById('save-btn-spinner');
+      const saveBtn = document.getElementById('save-btn');
+      if (saveBtnText && saveBtnSpinner && saveBtn) {
+        saveBtnText.innerText = "Saving...";
+        saveBtnSpinner.classList.remove('hidden');
+        saveBtn.disabled = true;
+      }
+      
+      try {
+        const dateStr = state.selectedDate;
+        const entry = state.entries[dateStr];
+        const entryId = entry?.id || generateUUID();
+        const createdAt = entry?.created_at || Math.floor(Date.now() / 1000);
+        
+        const statements = [];
+        
+        // 1. Save entry shell
+        statements.push({
+          sql: `INSERT OR REPLACE INTO diary_entries (id, date, title, summary, content, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)`,
+          args: [entryId, dateStr, title, summary, contentHtmlShell, createdAt]
+        });
+        
+        // 2. Wipe older attachments
+        statements.push({
+          sql: "DELETE FROM entry_attachments WHERE entry_id = ?",
+          args: [entryId]
+        });
+        
+        // 3. Write active attachments
+        for (const attachmentId of activeAttachmentIds) {
+          const att = editorState.attachments[attachmentId];
+          if (att) {
+            statements.push({
+              sql: `INSERT INTO entry_attachments (id, entry_id, mime_type, data)
+                    VALUES (?, ?, ?, ?)`,
+              args: [att.id, entryId, att.mime_type, att.data]
+            });
+          }
+        }
+        
+        // Run atomic batch query
+        await db.batch(statements, "write");
+        
+        // Cache updates
+        state.entries[dateStr] = {
+          id: entryId,
+          title,
+          summary,
+          content: contentHtmlShell,
+          attachments: {}
+        };
+        
+        for (const attachmentId of activeAttachmentIds) {
+          state.entries[dateStr].attachments[attachmentId] = editorState.attachments[attachmentId];
+        }
+        
+        editorState.isEditing = false;
+        editorState.isDirty = false;
+        
+        // Refresh grids and timeline indicators
+        if (state.calendarView === 'grid') {
+          renderGridCalendar();
+        } else {
+          updateSidebarSelection();
+        }
+        
+        renderEditor();
+      } catch (err) {
+        console.error("Save failed:", err);
+        alert("Failed to save entry: " + err.message);
+        
+        // Re-enable
+        if (saveBtnText && saveBtnSpinner && saveBtn) {
+          saveBtnText.innerText = "Save Changes";
+          saveBtnSpinner.classList.add('hidden');
+          saveBtn.disabled = false;
         }
       }
     }
 
-    function deleteActiveEntry() {
+    async function deleteActiveEntry() {
+      const entry = state.entries[state.selectedDate];
+      if (!entry) return;
+      
       if (confirm("Are you sure you want to delete this diary entry?")) {
-        delete state.entries[state.selectedDate];
-        
-        // Remove indicators
-        const gridCell = document.querySelector(`[data-grid-date="${state.selectedDate}"]`);
-        if (gridCell) {
-          const dot = gridCell.querySelector('.entry-dot');
-          if (dot) {
-            dot.className = `entry-dot w-1 h-1 rounded-full transition-all duration-200 bg-transparent`;
+        showEditorLoading();
+        try {
+          await db.batch([
+            { sql: "DELETE FROM diary_entries WHERE id = ?", args: [entry.id] },
+            { sql: "DELETE FROM entry_attachments WHERE entry_id = ?", args: [entry.id] }
+          ], "write");
+          
+          delete state.entries[state.selectedDate];
+          
+          if (state.calendarView === 'grid') {
+            renderGridCalendar();
+          } else {
+            const railCard = document.querySelector(`[data-date="${state.selectedDate}"]`);
+            if (railCard) {
+              const dot = railCard.querySelector('.entry-dot');
+              if (dot) dot.className = `entry-dot w-1.5 h-1.5 rounded-full mt-0 transition-all duration-200 bg-transparent`;
+            }
           }
+          
+          renderEditor();
+        } catch (err) {
+          console.error("Delete failed:", err);
+          alert("Failed to delete entry: " + err.message);
+          renderEditor();
         }
-        const railCard = document.querySelector(`[data-date="${state.selectedDate}"]`);
-        if (railCard) {
-          const dot = railCard.querySelector('.entry-dot');
-          if (dot) {
-            dot.className = `entry-dot w-1.5 h-1.5 rounded-full mt-1.5 transition-all duration-200 bg-transparent`;
-          }
-        }
-        
-        renderEditor();
       }
     }
 
@@ -1006,6 +1758,10 @@
         }
       }
     }
+
+    // Drag and Drop global handler overrides
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => e.preventDefault());
   </script>
 </body>
 </html>
